@@ -130,8 +130,13 @@
       if (findings.length >= TOP_FINDINGS) break;
     }
     // Оценка всего текста к фрагменту не относится.
-    const grade = !fragment && a?.measurement.indexes ? a.measurement.indexes.average.value : null;
-    return { grade, longSentences, findings };
+    const m = fragment ? undefined : a?.measurement;
+    return {
+      grade: m?.indexes?.average.value ?? null,
+      school: m?.school?.grade ?? null,
+      longSentences,
+      findings,
+    };
   }
 
   function explain(e: unknown): string {

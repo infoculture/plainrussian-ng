@@ -29,7 +29,7 @@
 </script>
 
 <script lang="ts">
-  import { onScale, verdict } from '../lib/target.svelte.ts';
+  import { fit, onScale } from '../lib/target.svelte.ts';
   import Delta from './Delta.svelte';
 
   let {
@@ -63,12 +63,8 @@
   });
 
   let measurement = $derived(draft.after?.measurement ?? null);
-  // Подходит ли черновик аудитории, для которой его писали. Допуск — ошибка формул.
-  let fit = $derived(
-    measurement?.indexes
-      ? verdict(measurement.indexes.average.value, draft.goal, measurement.calibration.average_error)
-      : null,
-  );
+  // Подходит ли черновик аудитории, для которой его писали.
+  let target = $derived(measurement ? fit(measurement, draft.goal) : null);
 </script>
 
 <section class="llm-card" aria-labelledby="draft-title" aria-busy={draft.after === null}>
@@ -86,8 +82,10 @@
     {:else if measurement.indexes}
       <p>Оценка черновика по формулам: {onScale(measurement.indexes.average.value, 1)}.</p>
     {/if}
-    {#if fit}
-      <p class="verdict {fit.level}">Цель — до {draft.goal.max} лет обучения. {fit.text}</p>
+    {#if target}
+      <p class="verdict {target.verdict.level}">
+        {target.basis ?? ''} Цель — {target.goal}. {target.verdict.text}
+      </p>
     {/if}
     {#if draft.fragment}
       <p class="note">Оценка — для всего текста с заменённым фрагментом.</p>

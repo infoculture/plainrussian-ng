@@ -8,9 +8,9 @@
     SCALE_MAX as MAX,
     SCALE_MIN as MIN,
     audience,
+    fit,
     onScale,
     setAudience,
-    verdict,
   } from '../lib/target.svelte.ts';
 
   let {
@@ -50,10 +50,10 @@
   let score = $derived(onScale(average, 1));
   let years = $derived(plural(Math.min(Math.max(Math.round(average), MIN), MAX), ['год', 'года', 'лет']));
 
-  // Цель: оценка сравнивается с верхней границей выбранной аудитории.
+  // Цель: оценка сравнивается с верхней границей выбранной аудитории — по главной шкале
+  // или по школьной, смотря для кого текст.
   let goal = $derived(audience());
-  let outcome = $derived(verdict(average, goal, calibration.average_error));
-  let position = $derived(Math.min(Math.max(average, MIN), MAX) - MIN);
+  let target = $derived(fit(measurement, goal));
 
   let formulas = $derived(
     ix
@@ -87,25 +87,31 @@
   </label>
   <!-- Шкала: закрашена зона цели, отметка — оценка текста. Размеры — атрибутами SVG:
        встроенные стили запрещает CSP. Смысл дублирует вердикт под шкалой. -->
-  <svg class="scale" viewBox="0 0 {MAX - MIN} 2" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-    <rect class="scale-track" y="0.6" width={MAX - MIN} height="0.8" />
-    <rect class="scale-zone" y="0.6" width={goal.max - MIN} height="0.8" />
-    <line class="scale-mark {outcome.level}" x1={position} x2={position} y1="0" y2="2" vector-effect="non-scaling-stroke" />
-  </svg>
-  <div class="scale-ends">
-    <span aria-hidden="true">{MIN}</span>
-    <span>цель — до {goal.max} лет обучения</span>
-    <span aria-hidden="true">{MAX}+</span>
-  </div>
-  <p class="verdict {outcome.level}">{outcome.text}</p>
+  {#if target}
+    {@const width = target.max - target.min}
+    {@const position = target.value - target.min}
+    <svg class="scale" viewBox="0 0 {width} 2" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect class="scale-track" y="0.6" {width} height="0.8" />
+      <rect class="scale-zone" y="0.6" width={goal.max - target.min} height="0.8" />
+      <line class="scale-mark {target.verdict.level}" x1={position} x2={position} y1="0" y2="2" vector-effect="non-scaling-stroke" />
+    </svg>
+    <div class="scale-ends">
+      <span aria-hidden="true">{target.min}</span>
+      <span>цель — {target.goal}</span>
+      <span aria-hidden="true">{target.max}+</span>
+    </div>
+    <p class="verdict {target.verdict.level}">{target.basis ?? ''} {target.verdict.text}</p>
+  {/if}
 
   <p class="note">
-    Среднее пяти формул по шкале от {MIN} до {MAX}+ лет обучения. На размеченных текстах
+    Главная оценка — среднее пяти формул по шкале от {MIN} до {MAX}+ лет обучения. На размеченных текстах
     оценка ошибается в среднем на {fmt(calibration.average_error, 1)} года.
   </p>
 
   {#if school}
-    <p class="school">По школьной шкале — <strong>{school.grade}</strong>.</p>
+    {#if !goal.school}
+      <p class="school">По школьной шкале — <strong>{school.grade}</strong>.</p>
+    {/if}
     <p class="note">
       Школьная шкала — для текстов, написанных для школьников: учебных и научно-популярных. Она
       подобрана на текстах проверочных работ ФИПИ для 2–11 классов и ошибается на них в среднем на
