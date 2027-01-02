@@ -23,6 +23,8 @@ export interface Prompt {
 export interface Hints {
   /** Оценка формулами, лет обучения; null, если неизвестна (например, для фрагмента). */
   grade: number | null;
+  /** Оценка по школьной шкале: «8-й класс»; null, если неизвестна. */
+  school: string | null;
   /** Длинные предложения: начало и число слов. */
   longSentences: { text: string; words: number }[];
   /** Находки проверок ясного языка: вид, фрагмент и замена из словаря, если есть. */
@@ -78,9 +80,13 @@ const fmt = (n: number) => n.toLocaleString('ru-RU', { maximumFractionDigits: 1 
 export function rewritePrompt(text: string, goal: Audience, hints: Hints): Prompt {
   const lines = [`Аудитория: ${goal.title}.`];
   if (READERS[goal.id]) lines.push(READERS[goal.id]);
-  const target = `По шкале формул читаемости текст должен требовать не больше ${goal.max} лет обучения`;
+  // Цель — на той же шкале, по которой потом судят черновик (fit в target.svelte.ts).
+  const target = goal.school
+    ? `По школьной шкале формул читаемости текст должен подходить для ${goal.max}-го класса или младше`
+    : `По шкале формул читаемости текст должен требовать не больше ${goal.max} лет обучения`;
   // Выше 17 шкала не размечена (SCALE_MAX в target.svelte.ts): точное число там не значит ничего.
-  const now = hints.grade === null ? null : hints.grade >= 17 ? 'больше 17' : fmt(hints.grade);
+  const years = hints.grade === null ? null : hints.grade >= 17 ? 'больше 17' : fmt(hints.grade);
+  const now = goal.school ? hints.school : years;
   lines.push(now === null ? `${target}.` : `${target}; сейчас — ${now}.`);
   const found = [
     ...hints.longSentences.map((s) => `- длинное предложение (слов: ${s.words}): «${s.text}»`),
